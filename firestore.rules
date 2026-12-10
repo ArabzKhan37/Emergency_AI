@@ -39,9 +39,11 @@ service cloud.firestore {
     }
 
     match /vehicles/{vehicleId} {
-      allow read, write: if isDispatcherOrAdmin()
+      allow read: if isDispatcherOrAdmin();
+      allow create, update: if isDispatcherOrAdmin()
         && request.resource.data.capacityUnits is int
         && request.resource.data.capacityUnits > 0;
+      allow delete: if isDispatcherOrAdmin();
     }
 
     match /deliveries/{deliveryId} {
