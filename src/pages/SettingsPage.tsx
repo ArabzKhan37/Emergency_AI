@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Database, KeyRound, RotateCcw, ShieldCheck, Sliders } from 'lucide-react';
 import { useReliefGrid } from '../context/ReliefGridContext';
 import { hasGoogleMapsClientKey } from '../services/mapsService';
 
 export const SettingsPage: React.FC = () => {
   const { settings, firebaseStatus, weather, updateSettings, resetDemoScenario } = useReliefGrid();
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
   const mapsConfigured = hasGoogleMapsClientKey();
 
   return (
@@ -89,12 +90,24 @@ export const SettingsPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={resetDemoScenario}
+            onClick={() => {
+              resetDemoScenario();
+              setResetMessage('Demo flood scenario restored to baseline.');
+            }}
             className="inline-flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/25"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Reset Flood Relief Demo Scenario</span>
           </button>
+
+          {resetMessage && (
+            <p
+              role="status"
+              className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-200"
+            >
+              {resetMessage}
+            </p>
+          )}
         </section>
 
         <section className="glass-panel rounded-2xl p-4 space-y-3 text-xs" aria-label="External Integrations Status">

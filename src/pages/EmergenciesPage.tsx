@@ -20,6 +20,7 @@ const STATUSES: EmergencyStatus[] = ['Active', 'Monitoring', 'Contained', 'Resol
 export const EmergenciesPage: React.FC = () => {
   const {
     emergencies,
+    weather,
     createEmergency,
     updateEmergencyStatus,
     refreshWeather,
@@ -35,6 +36,7 @@ export const EmergenciesPage: React.FC = () => {
   const [affectedPopulation, setAffectedPopulation] = useState('2500');
   const [description, setDescription] = useState('');
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [weatherChecked, setWeatherChecked] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,6 +66,17 @@ export const EmergenciesPage: React.FC = () => {
           Log incidents, monitor severity & affected population, check local Open-Meteo conditions, and close resolved emergencies.
         </p>
       </div>
+
+      {weatherChecked && (
+        <div
+          role="status"
+          className="rounded-2xl border border-cyan-400/40 bg-cyan-500/10 p-3 text-xs text-cyan-100"
+        >
+          <span className="font-semibold">Weather Checked ({weather.source}):</span>{' '}
+          {weather.locationName} — {weather.condition}, {weather.temperatureC}°C, Rainfall{' '}
+          {weather.rainfallMm} mm, Wind {weather.windSpeedKmh} km/h. {weather.aiRiskAssessment}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Create Emergency Form */}
@@ -244,9 +257,11 @@ export const EmergenciesPage: React.FC = () => {
                   <button
                     type="button"
                     disabled={isFetchingWeather}
-                    onClick={() =>
-                      void refreshWeather(emg.locationName, emg.coordinates.lat, emg.coordinates.lng)
-                    }
+                    onClick={() => {
+                      void refreshWeather(emg.locationName, emg.coordinates.lat, emg.coordinates.lng).then(() =>
+                        setWeatherChecked(true)
+                      );
+                    }}
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-cyan-200 hover:border-cyan-400/50"
                   >
                     <CloudRain className="h-3.5 w-3.5" aria-hidden="true" />
