@@ -1,6 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Firebase anonymous authentication is not an operator identity.
+    // Set the custom "role" claim server-side for trusted users only.
     function isSignedIn() {
       return request.auth != null;
     }
@@ -13,8 +15,8 @@ service cloud.firestore {
     }
 
     match /emergencies/{emergencyId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn()
+      allow read: if isDispatcherOrAdmin();
+      allow create, update: if isDispatcherOrAdmin()
         && request.resource.data.affectedPopulation is int
         && request.resource.data.affectedPopulation >= 0
         && request.resource.data.severity in ['Low', 'Medium', 'High', 'Critical'];
@@ -22,13 +24,12 @@ service cloud.firestore {
     }
 
     match /suppliers/{supplierId} {
-      allow read: if isSignedIn();
-      allow write: if isDispatcherOrAdmin();
+      allow read, write: if isDispatcherOrAdmin();
     }
 
     match /inventory/{itemId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn()
+      allow read: if isDispatcherOrAdmin();
+      allow create, update: if isDispatcherOrAdmin()
         && request.resource.data.quantityAvailable is int
         && request.resource.data.quantityAvailable >= 0
         && request.resource.data.reservedQuantity is int
@@ -38,15 +39,14 @@ service cloud.firestore {
     }
 
     match /vehicles/{vehicleId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn()
+      allow read, write: if isDispatcherOrAdmin()
         && request.resource.data.capacityUnits is int
         && request.resource.data.capacityUnits > 0;
     }
 
     match /deliveries/{deliveryId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn()
+      allow read: if isDispatcherOrAdmin();
+      allow create, update: if isDispatcherOrAdmin()
         && request.resource.data.quantityAllocated is int
         && request.resource.data.quantityAllocated > 0
         && request.resource.data.status in ['Pending', 'Approved', 'Assigned', 'In Transit', 'Delivered', 'Delayed', 'Cancelled'];
@@ -54,8 +54,7 @@ service cloud.firestore {
     }
 
     match /agentLogs/{logId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      allow read, create: if isDispatcherOrAdmin();
       allow update, delete: if false;
     }
   }
