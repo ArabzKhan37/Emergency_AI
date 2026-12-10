@@ -76,6 +76,29 @@ export async function runMultiAgentWorkflow(input: OrchestrationInput): Promise<
   const allPlans = [...input.existingPlans];
   const newPlans: DeliveryPlan[] = [];
 
+  // Mark workflow outputs as simulated whenever any operational input is demo data.
+  // This prevents live weather from making seeded suppliers, stock, or vehicles look real.
+  const workflowIsSimulated =
+    input.weather.source === 'DEMO_FALLBACK' ||
+    input.emergencies.some((item) => item.isSimulated) ||
+    input.requests.some((item) => item.isSimulated) ||
+    input.suppliers.some((item) => item.isSimulated) ||
+    input.inventory.some((item) => item.isSimulated) ||
+    input.vehicles.some((item) => item.isSimulated);
+
+  const finalize = (result: OrchestrationResult): OrchestrationResult => {
+    const usesFallbackRoute = result.newPlans.some(
+      (plan) => plan.selectedRoute.source === 'SIMULATED_FALLBACK'
+    );
+    result.logs.forEach((entry) => {
+      entry.isSimulated = workflowIsSimulated || usesFallbackRoute;
+    });
+    result.newPlans.forEach((plan) => {
+      plan.isSimulated = workflowIsSimulated || plan.selectedRoute.source === 'SIMULATED_FALLBACK';
+    });
+    return result;
+  };
+
   const activeEmergencies = input.emergencies.filter((e) => e.status !== 'Resolved');
 
   // STEP 1 & 2: Disaster Monitoring Agent analyzes emergencies & weather
@@ -90,14 +113,14 @@ export async function runMultiAgentWorkflow(input: OrchestrationInput): Promise<
         'info'
       )
     );
-    return {
+    return finalize({
       newPlans,
       updatedInventory: workingInventory,
       updatedVehicles: workingVehicles,
       updatedRequests: workingRequests,
       logs,
       summary: 'No active emergencies require coordination.',
-    };
+    });
   }
 
   const hazardZones = extractHazardZones(activeEmergencies);
@@ -141,14 +164,14 @@ export async function runMultiAgentWorkflow(input: OrchestrationInput): Promise<
         'info'
       )
     );
-    return {
+    return finalize({
       newPlans,
       updatedInventory: workingInventory,
       updatedVehicles: workingVehicles,
       updatedRequests: workingRequests,
       logs,
       summary: 'No open relief requests pending planning.',
-    };
+    });
   }
 
   logs.push(
@@ -245,8 +268,27 @@ export async function runMultiAgentWorkflow(input: OrchestrationInput): Promise<
       );
     }
 
-    const bestRoute = candidates[0];
-    const alternatives = candidates.slice(1);
+    const bestRoute = candidates.find((route) => route.hazardsIntersected.length === 0);
+
+    if (!bestRoute) {
+      const blockedCount = candidates.length;
+      logs.push(
+        createLog(
+          'route-optimization',
+          'Route Optimization Agent',
+          5,
+          'NO_VERIFIED_CLEAR_ROUTE',
+          blockedCount === 0
+            ? `No route candidates were returned for ${request.targetLocationName}. Planning stopped; operator review is required.`
+            : `All ${blockedCount} candidate route(s) intersect modeled hazard zones for ${request.targetLocationName}. No delivery plan was generated; operator review and field verification are required.`,
+          'critical',
+          request.id
+        )
+      );
+      continue;
+    }
+
+    const alternatives = candidates.filter((route) => route.id !== bestRoute.id);
 
     logs.push(
       createLog(
@@ -254,8 +296,8 @@ export async function runMultiAgentWorkflow(input: OrchestrationInput): Promise<
         'Route Optimization Agent',
         5,
         'ROUTE_EVALUATED',
-        `Recommended "${bestRoute.label}" (${bestRoute.distanceKm} km, ~${bestRoute.estimatedMinutes} min, risk ${bestRoute.riskScore}/100, hazard intersections: ${bestRoute.hazardsIntersected.length}). ${bestRoute.uncertaintyNote}`,
-        bestRoute.hazardsIntersected.length > 0 ? 'warning' : 'info',
+        `Selected "${bestRoute.label}" (${bestRoute.distanceKm} km, ~${bestRoute.estimatedMinutes} min, risk ${bestRoute.riskScore}/100). It avoids all currently modeled hazard zones, but field safety is not guaranteed. ${bestRoute.uncertaintyNote}`,
+        'warning',
         request.id
       )
     );
@@ -353,7 +395,7 @@ export async function runMultiAgentWorkflow(input: OrchestrationInput): Promise<
     );
   }
 
-  return {
+  return finalize({
     newPlans,
     updatedInventory: workingInventory,
     updatedVehicles: workingVehicles,
@@ -363,5 +405,5 @@ export async function runMultiAgentWorkflow(input: OrchestrationInput): Promise<
       newPlans.length > 0
         ? `Generated ${newPlans.length} prioritized relief delivery plan(s) awaiting operator approval.`
         : 'Workflow completed with warnings; no new delivery plans could be scheduled.',
-  };
+  });
 }

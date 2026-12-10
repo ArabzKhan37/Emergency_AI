@@ -26,14 +26,17 @@ export async function computeRoutesWithFallback(
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 3500);
-
-    const res = await fetch(`${getFunctionsBaseUrl()}/routes`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ origin, destination }),
-      signal: controller.signal,
-    });
-    window.clearTimeout(timer);
+    let res: Response;
+    try {
+      res = await fetch(`${getFunctionsBaseUrl()}/routes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ origin, destination }),
+        signal: controller.signal,
+      });
+    } finally {
+      window.clearTimeout(timer);
+    }
 
     if (!res.ok) {
       throw new Error(`Routes API proxy status ${res.status}`);

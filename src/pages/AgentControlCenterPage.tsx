@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bot, CheckCircle2, CloudRain, Cpu, Map, PackageSearch, Play, Truck } from 'lucide-react';
+import { Bot, CloudRain, Cpu, Map, PackageSearch, Play, Truck } from 'lucide-react';
 import { AiAssistantPanel } from '../components/AiAssistantPanel';
 import { useReliefGrid } from '../context/ReliefGridContext';
 import type { AgentId } from '../types/domain';
@@ -113,7 +113,6 @@ export const AgentControlCenterPage: React.FC = () => {
         </div>
       )}
 
-      {/* 10-Step Workflow Pipeline */}
       <section className="glass-panel rounded-2xl p-4" aria-label="10-Step Collaboration Pipeline">
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-300">
           Shared Multi-Agent Collaboration Pipeline (Steps 1–10)
@@ -124,17 +123,18 @@ export const AgentControlCenterPage: React.FC = () => {
               key={step}
               className="flex items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/70 px-2.5 py-2 text-xs text-slate-200"
             >
-              <CheckCircle2
-                className={`h-3.5 w-3.5 shrink-0 ${idx < 8 ? 'text-cyan-400' : 'text-amber-400'}`}
+              <span
+                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-slate-500 text-[9px] font-bold text-slate-300"
                 aria-hidden="true"
-              />
+              >
+                {idx + 1}
+              </span>
               <span>{step}</span>
             </div>
           ))}
         </div>
       </section>
 
-      {/* 5 Specialized Agents */}
       <section aria-label="Specialized AI Agents" className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
         {AGENTS.map((agent) => {
           const Icon = agent.icon;
@@ -157,7 +157,6 @@ export const AgentControlCenterPage: React.FC = () => {
         })}
       </section>
 
-      {/* Pending Approvals + Activity Logs */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <section className="glass-panel rounded-2xl p-4 xl:col-span-7" aria-label="Agent Collaboration Activity Log">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -199,6 +198,13 @@ export const AgentControlCenterPage: React.FC = () => {
                     </span>
                     <span className="font-semibold text-white">{log.agentName}</span>
                     <span className="text-[11px] text-slate-400">({log.action})</span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${log.isSimulated
+                        ? 'bg-amber-500/15 text-amber-300'
+                        : 'bg-emerald-500/15 text-emerald-300'}`}
+                    >
+                      {log.isSimulated ? 'SIMULATED' : 'LIVE INPUTS'}
+                    </span>
                   </div>
                   <span className="text-[11px] text-slate-500">
                     {new Date(log.timestamp).toLocaleTimeString()}
