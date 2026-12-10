@@ -1,6 +1,6 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, signInAnonymously, type Auth } from 'firebase/auth';
-import { doc, getFirestore, setDoc, type Firestore } from 'firebase/firestore';
+import { doc, getDoc, getFirestore, setDoc, type Firestore } from 'firebase/firestore';
 
 export interface FirebaseStatus {
   configured: boolean;
@@ -52,12 +52,20 @@ export async function initializeFirebaseServices(): Promise<FirebaseStatus> {
       userId = cred.user.uid;
     }
 
+    if (!db || !userId) {
+      throw new Error('Firebase Auth or Firestore initialization did not complete.');
+    }
+
+    // A read of a known, non-existent document verifies Firestore access without
+    // creating operational data or implying that write permissions are granted.
+    await getDoc(doc(db, 'emergencies', '__connection_check__'));
+
     return {
       configured: true,
       connected: true,
       mode: 'FIREBASE_CLOUD',
       userId,
-      note: 'Connected to Firebase Firestore & Auth.',
+      note: 'Firebase Auth and Firestore read access verified. Write access is controlled separately by Firestore security rules.',
     };
   } catch (err) {
     return {
@@ -71,13 +79,18 @@ export async function initializeFirebaseServices(): Promise<FirebaseStatus> {
 }
 
 export async function syncSnapshotToFirestore(collectionName: string, docId: string, payload: unknown): Promise<void> {
-  if (!db) return;
+  if (!db) {
+    console.warn('Firestore sync skipped: Firestore is not initialized.');
+    return;
+  }
+
   try {
     await setDoc(doc(db, collectionName, docId), {
       ...(payload as Record<string, unknown>),
       syncedAt: new Date().toISOString(),
     });
-  } catch {
-    // Non-blocking in demo/offline scenarios
+  } catch (err) {
+    // Keep local demo interactions responsive, but never hide a failed cloud write.
+    console.warn(`Firestore sync failed for ${collectionName}/${docId}:`, err);
   }
 }
