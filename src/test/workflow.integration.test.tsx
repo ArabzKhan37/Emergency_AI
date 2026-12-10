@@ -35,12 +35,32 @@ describe('Multi-Agent Collaboration & Operational Workflows', () => {
       expect(plan.selectionRationale.routeReason).toBeTruthy();
     }
 
+    // Seeded scenario inputs must remain explicitly marked as simulated.
+    expect(result.logs.every((entry) => entry.isSimulated)).toBe(true);
+    expect(result.newPlans.every((plan) => plan.isSimulated)).toBe(true);
+
     const agentIds = new Set(result.logs.map((l) => l.agentId));
     expect(agentIds.has('disaster-monitoring')).toBe(true);
     expect(agentIds.has('supply-discovery')).toBe(true);
     expect(agentIds.has('route-optimization')).toBe(true);
     expect(agentIds.has('fleet-coordination')).toBe(true);
     expect(agentIds.has('command-coordination')).toBe(true);
+  });
+
+  it('marks logs as live only when all operational inputs are non-simulated', async () => {
+    const result = await runMultiAgentWorkflow({
+      emergencies: INITIAL_EMERGENCIES.map((item) => ({ ...item, status: 'Resolved' as const, isSimulated: false })),
+      requests: INITIAL_REQUESTS.map((item) => ({ ...item, isSimulated: false })),
+      suppliers: INITIAL_SUPPLIERS.map((item) => ({ ...item, isSimulated: false })),
+      inventory: INITIAL_INVENTORY.map((item) => ({ ...item, isSimulated: false })),
+      vehicles: INITIAL_VEHICLES.map((item) => ({ ...item, isSimulated: false })),
+      existingPlans: INITIAL_DELIVERY_PLANS,
+      weather: { ...INITIAL_WEATHER, source: 'OPEN_METEO_LIVE' },
+      settings: DEFAULT_SETTINGS,
+    });
+
+    expect(result.logs.length).toBeGreaterThan(0);
+    expect(result.logs.every((entry) => !entry.isSimulated)).toBe(true);
   });
 
   it('supports emergency creation and emergency status updates', async () => {
