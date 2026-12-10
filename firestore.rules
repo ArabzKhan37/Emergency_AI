@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isDispatcherOrAdmin() {
+      return isSignedIn() && (
+        request.auth.token.role == 'admin' ||
+        request.auth.token.role == 'dispatcher'
+      );
+    }
+
+    match /emergencies/{emergencyId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && request.resource.data.affectedPopulation is int
+        && request.resource.data.affectedPopulation >= 0
+        && request.resource.data.severity in ['Low', 'Medium', 'High', 'Critical'];
+      allow delete: if isDispatcherOrAdmin();
+    }
+
+    match /suppliers/{supplierId} {
+      allow read: if isSignedIn();
+      allow write: if isDispatcherOrAdmin();
+    }
+
+    match /inventory/{itemId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && request.resource.data.quantityAvailable is int
+        && request.resource.data.quantityAvailable >= 0
+        && request.resource.data.reservedQuantity is int
+        && request.resource.data.reservedQuantity >= 0
+        && request.resource.data.quantityAvailable >= request.resource.data.reservedQuantity;
+      allow delete: if isDispatcherOrAdmin();
+    }
+
+    match /vehicles/{vehicleId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.resource.data.capacityUnits is int
+        && request.resource.data.capacityUnits > 0;
+    }
+
+    match /deliveries/{deliveryId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && request.resource.data.quantityAllocated is int
+        && request.resource.data.quantityAllocated > 0
+        && request.resource.data.status in ['Pending', 'Approved', 'Assigned', 'In Transit', 'Delivered', 'Delayed', 'Cancelled'];
+      allow delete: if isDispatcherOrAdmin();
+    }
+
+    match /agentLogs/{logId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update, delete: if false;
+    }
+  }
+}
