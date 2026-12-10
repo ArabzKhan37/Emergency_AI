@@ -124,10 +124,12 @@ export const AgentControlCenterPage: React.FC = () => {
               key={step}
               className="flex items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/70 px-2.5 py-2 text-xs text-slate-200"
             >
-              <CheckCircle2
-                className={`h-3.5 w-3.5 shrink-0 ${idx < 8 ? 'text-cyan-400' : 'text-amber-400'}`}
+              <span
+                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-slate-500 text-[9px] font-bold text-slate-300"
                 aria-hidden="true"
-              />
+              >
+                {idx + 1}
+              </span>
               <span>{step}</span>
             </div>
           ))}
@@ -199,6 +201,13 @@ export const AgentControlCenterPage: React.FC = () => {
                     </span>
                     <span className="font-semibold text-white">{log.agentName}</span>
                     <span className="text-[11px] text-slate-400">({log.action})</span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${log.isSimulated
+                        ? 'bg-amber-500/15 text-amber-300'
+                        : 'bg-emerald-500/15 text-emerald-300'}`}
+                    >
+                      {log.isSimulated ? 'SIMULATED' : 'LIVE INPUTS'}
+                    </span>
                   </div>
                   <span className="text-[11px] text-slate-500">
                     {new Date(log.timestamp).toLocaleTimeString()}
